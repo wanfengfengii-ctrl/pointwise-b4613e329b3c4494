@@ -10,6 +10,10 @@ def fetch_project_runs(peer, project):
     return request_json(peer, 'runs', {'project': project})['runs']
 
 
+def fetch_run_offsets(peer, project, run_id):
+    return request_json(peer, 'run_offsets', {'project': project, 'run_id': run_id})['offsets']
+
+
 def check_finish_coverage(rules, runs, finishes):
     by_group = {run['group']: run for run in runs}
     required = {}

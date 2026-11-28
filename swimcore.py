@@ -41,6 +41,12 @@ def positive_int(value, name):
     return value
 
 
+def integer(value, name):
+    if type(value) is not int or not -(2**63) <= value <= 2**63 - 1:
+        raise Problem(400, 'integer_required', name)
+    return value
+
+
 def text(value, name):
     if not isinstance(value, str) or not 1 <= len(value) <= 256:
         raise Problem(400, 'invalid_text', name)

@@ -57,14 +57,85 @@ def run_meet(results, site, sample):
     print(json.dumps(book, ensure_ascii=False, indent=2))
 
 
+def run_spare_watch(results, site, sample):
+    registration = request_json(results, 'setup', sample['setup'])
+    project = registration['project']
+    for reading in sample['readings']:
+        request_json(results, 'prelim_read', {'project': project, **reading})
+    published = request_json(results, 'publish', {'project': project, 'batch': sample['batch']})
+    if published['state'] != 'confirmed':
+        raise RuntimeError('Initial cards were not confirmed')
+
+    def launch(group, request, lane_watches=None):
+        body = {'project': project, 'group': group,
+                'card': request_json(site, 'current_card', {'project': project, 'group': group})['card'],
+                'request': request}
+        if lane_watches is not None:
+            body['lane_watches'] = lane_watches
+        return request_json(site, 'launch', body)
+
+    designated = launch(1, 'spare-L1', sample['lane_watches'])
+    ordinary = launch(2, 'spare-L2')
+    for run, marks in zip((designated, ordinary), sample['finishes'], strict=True):
+        for mark in marks:
+            request_json(results, 'finish', {'run_id': run['run_id'], **mark})
+    signature = request_json(site, 'sign_offsets', {'project': project, 'run_id': designated['run_id'],
+                                                    'signature': sample['signature'],
+                                                    'offsets': sample['offsets']})
+    book = request_json(results, 'close', {'project': project, 'book': sample['book']})
+    replay = request_json(results, 'book', {'project': project, 'book': sample['book']})
+    if book != replay:
+        raise AssertionError('Frozen book changed on retrieval')
+
+    designated_heat = book['heats'][0]
+    ordinary_heat = book['heats'][1]
+    timing_expected = {'timing': 'watch_offsets',
+                       'swimmers': list('ABC'),
+                       'raw': [10000, 10000, 10500],
+                       'watches': ['W1', 'W1', 'W2'],
+                       'places': [[1, 2], [1, 2], [1, 3]],
+                       'place': [None, None, None]}
+    timing_actual = {'timing': designated_heat.get('timing'),
+                     'swimmers': [lane['competitor'] for lane in designated_heat['lanes']],
+                     'raw': [lane['ms'] for lane in designated_heat['lanes']],
+                     'watches': [lane['watch'] for lane in designated_heat['lanes']],
+                     'places': [lane['places'] for lane in designated_heat['lanes']],
+                     'place': [lane['place'] for lane in designated_heat['lanes']]}
+    exact_expected = {'swimmers': list('DEF'), 'place': [1, 2, 3]}
+    exact_actual = {'swimmers': [lane['competitor'] for lane in ordinary_heat['lanes']],
+                    'place': [lane['place'] for lane in ordinary_heat['lanes']]}
+    if timing_actual != timing_expected or exact_actual != exact_expected:
+        raise AssertionError({'timing': timing_actual, 'exact': exact_actual})
+    if signature != request_json(site, 'signature', {'project': project,
+                                                     'signature': sample['signature']}):
+        raise AssertionError('Signature receipt changed on replay')
+    print('POINTWISE_SCENARIO ' + dump({
+        'case_id': 'v5.spare_watch',
+        'input': sample,
+        'expected': timing_expected,
+        'actual': timing_actual,
+        'downstream_expected': exact_expected,
+        'downstream_actual': exact_actual,
+        'code_paths': ['start/watches.py', 'start/launch.py', 'start/evidence.py',
+                       'close/watch_rank.py', 'close/program.py'],
+        'oracle': 'A、B 同用 W1 且原始报时相同，偏移同加，二人永远并列；C 用 W2，只可能第一或第三，'
+                  '名次集合在第二处留缺。普通组 D、E、F 仍按原始整数毫秒精确排为 1、2、3。',
+    }))
+    print(json.dumps(book, ensure_ascii=False, indent=2))
+
+
 def main():
-    sample_path = Path(__file__).resolve().parent / 'samples' / 'green-bank.json'
-    sample = json.loads(sample_path.read_text(encoding='utf-8'))
+    root = Path(__file__).resolve().parent / 'samples'
+    sample = json.loads((root / 'green-bank.json').read_text(encoding='utf-8'))
+    spare = json.loads((root / 'spare-watch.json').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)
         with running(serve_start(path / 'site.sqlite')) as site:
             with running(serve_results(path / 'results.sqlite', site)) as results:
                 run_meet(results, site, sample)
+        with running(serve_start(path / 'spare-site.sqlite')) as site:
+            with running(serve_results(path / 'spare-results.sqlite', site)) as results:
+                run_spare_watch(results, site, spare)
 
 
 if __name__ == '__main__':

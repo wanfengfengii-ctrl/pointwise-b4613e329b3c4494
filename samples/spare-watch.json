@@ -1,0 +1,39 @@
+{
+  "setup": {
+    "project": "SPAREWATCH",
+    "capacity": 3,
+    "entries": [
+      {"competitor": "A", "attempt": 1}, {"competitor": "B", "attempt": 2},
+      {"competitor": "C", "attempt": 3}, {"competitor": "D", "attempt": 4},
+      {"competitor": "E", "attempt": 5}, {"competitor": "F", "attempt": 6}
+    ]
+  },
+  "readings": [
+    {"reading": "pre-A", "attempt": 1, "state": "timed", "ms": 30000},
+    {"reading": "pre-B", "attempt": 2, "state": "timed", "ms": 30000},
+    {"reading": "pre-C", "attempt": 3, "state": "timed", "ms": 32000},
+    {"reading": "pre-D", "attempt": 4, "state": "timed", "ms": 33000},
+    {"reading": "pre-E", "attempt": 5, "state": "timed", "ms": 34000},
+    {"reading": "pre-F", "attempt": 6, "state": "timed", "ms": 35000}
+  ],
+  "batch": "spare",
+  "book": "spare-book",
+  "lane_watches": [
+    {"lane": 1, "watch": "W1"},
+    {"lane": 2, "watch": "W1"},
+    {"lane": 3, "watch": "W2"}
+  ],
+  "finishes": [
+    [{"lane": 1, "state": "finished", "ms": 10000},
+     {"lane": 2, "state": "finished", "ms": 10000},
+     {"lane": 3, "state": "finished", "ms": 10500}],
+    [{"lane": 1, "state": "finished", "ms": 20000},
+     {"lane": 2, "state": "finished", "ms": 21000},
+     {"lane": 3, "state": "finished", "ms": 22000}]
+  ],
+  "signature": "S1",
+  "offsets": [
+    {"watch": "W1", "low": 0, "high": 800},
+    {"watch": "W2", "low": 0, "high": 0}
+  ]
+}

@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass
 
+from start.watches import read_lane_watches, record_lane_watches
 from swimcore import Problem, dump
 
 
@@ -30,35 +31,39 @@ class RunEvidence:
     card: str
     start_order: int
     lanes: list[dict]
+    lane_watches: list[dict]
 
 
-def evidence(row):
+def evidence(db, row):
     return RunEvidence(row['project'], row['group_no'], row['run_id'], row['request_id'],
-                       row['card'], row['start_order'], json.loads(row['lanes_json']))
+                       row['card'], row['start_order'], json.loads(row['lanes_json']),
+                       read_lane_watches(db, row['run_id']))
 
 
-def record_run(db, card, request):
+def record_run(db, card, request, lane_watches):
     project = card.project
     order = db.execute('SELECT COALESCE(MAX(start_order), 0) + 1 FROM runs WHERE project = ?',
                        (project,)).fetchone()[0]
     run_id = f'{project}:run:{card.group}'
     db.execute('INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?, ?)',
                (run_id, project, card.group, order, request, card.card, dump(card.lanes)))
+    if lane_watches is not None:
+        record_lane_watches(db, run_id, lane_watches)
     return get_run(db, run_id)
 
 
 def find_launch_receipt(db, project, request):
     row = db.execute('SELECT * FROM runs WHERE project = ? AND request_id = ?', (project, request)).fetchone()
-    return evidence(row) if row else None
+    return evidence(db, row) if row else None
 
 
 def get_run(db, run_id):
     row = db.execute('SELECT * FROM runs WHERE run_id = ?', (run_id,)).fetchone()
     if row is None:
         raise Problem(404, 'unknown_run', run_id)
-    return evidence(row)
+    return evidence(db, row)
 
 
 def list_runs_in_start_order(db, project):
-    return [evidence(row) for row in db.execute('SELECT * FROM runs WHERE project = ? ORDER BY start_order',
-                                               (project,))]
+    return [evidence(db, row) for row in db.execute(
+        'SELECT * FROM runs WHERE project = ? ORDER BY start_order', (project,))]
